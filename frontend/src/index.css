@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@layer base {
+  /* Stop scroll gestures over the modal or its backdrop from scrolling the page behind it. */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(15 23 42 / 0.5);
+  }
+}
