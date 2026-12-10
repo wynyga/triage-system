@@ -8,12 +8,8 @@ import {
 } from '@nestjs/common';
 import { API_ERROR_CODES, type ApiError } from '@triage/contracts';
 import type { Response } from 'express';
-import {
-  DomainError,
-  MessageNotFoundError,
-  StateConflictError,
-} from '../../modules/messages/domain/errors.js';
 import { RequestValidationError } from '../validation/zod-validation.pipe.js';
+import { AppError, ConflictError, NotFoundError } from './app-errors.js';
 
 const CODE_BY_STATUS: Record<number, string> = {
   400: API_ERROR_CODES.VALIDATION_ERROR,
@@ -63,8 +59,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
         details: exception.issues,
       };
     }
-    if (exception instanceof DomainError) {
-      return this.fromDomainError(exception);
+    if (exception instanceof AppError) {
+      return this.fromAppError(exception);
     }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
@@ -82,11 +78,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private fromDomainError(error: DomainError): ApiError {
-    if (error instanceof MessageNotFoundError) {
+  private fromAppError(error: AppError): ApiError {
+    if (error instanceof NotFoundError) {
       return { statusCode: 404, error: API_ERROR_CODES.NOT_FOUND, message: error.message };
     }
-    if (error instanceof StateConflictError) {
+    if (error instanceof ConflictError) {
       return { statusCode: 409, error: API_ERROR_CODES.CONFLICT, message: error.message };
     }
     return {

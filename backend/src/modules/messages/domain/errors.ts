@@ -1,7 +1,6 @@
-/** Base class for errors the presentation layer maps to HTTP responses. */
-export abstract class DomainError extends Error {}
+import { ConflictError, NotFoundError } from '../../../shared/errors/app-errors.js';
 
-export class MessageNotFoundError extends DomainError {
+export class MessageNotFoundError extends NotFoundError {
   constructor(readonly messageId: string) {
     super(`Message ${messageId} was not found`);
     this.name = 'MessageNotFoundError';
@@ -9,7 +8,7 @@ export class MessageNotFoundError extends DomainError {
 }
 
 /** The requested state change is not allowed in the current state. */
-export class StateConflictError extends DomainError {
+export class StateConflictError extends ConflictError {
   constructor(message: string) {
     super(message);
     this.name = 'StateConflictError';
@@ -17,7 +16,7 @@ export class StateConflictError extends DomainError {
 }
 
 /** Thrown by the repository when `externalMessageId` already exists (unique constraint). */
-export class DuplicateMessageError extends DomainError {
+export class DuplicateMessageError extends Error {
   constructor(readonly externalMessageId: string) {
     super(`Message ${externalMessageId} already exists`);
     this.name = 'DuplicateMessageError';
