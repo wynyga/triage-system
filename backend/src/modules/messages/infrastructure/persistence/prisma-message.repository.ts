@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { SYNC_TARGETS, type Category, type SyncStatus, type SyncTarget } from '@triage/contracts';
+import {
+  ESCALATION_URGENCIES,
+  SYNC_TARGETS,
+  type Category,
+  type SyncStatus,
+  type SyncTarget,
+} from '@triage/contracts';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { categoryFromDb, categoryToDb } from '../../../../shared/database/enum-mapping.js';
 import { PrismaService } from '../../../../shared/database/prisma.service.js';
 import { DuplicateMessageError } from '../../domain/errors.js';
 import type { IntegrationSync, Message, NewMessage, Triage } from '../../domain/message.js';
+import type { SyncJob } from '../../domain/ports/job-queues.port.js';
 import type {
   CompletedTriage,
   MessageListFilter,
@@ -100,6 +107,21 @@ export class PrismaMessageRepository implements MessageRepository {
       take: limit,
     });
     return rows.map((row) => row.messageId);
+  }
+
+  async findPendingSyncsOfEscalatedMessages(limit: number): Promise<SyncJob[]> {
+    const rows = await this.prisma.integrationSync.findMany({
+      where: {
+        status: 'pending',
+        message: {
+          triage: { is: { status: 'completed', urgency: { in: [...ESCALATION_URGENCIES] } } },
+        },
+      },
+      select: { messageId: true, target: true },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    });
+    return rows.map(({ messageId, target }) => ({ messageId, target }));
   }
 
   async completeTriage(messageId: string, triage: CompletedTriage): Promise<boolean> {

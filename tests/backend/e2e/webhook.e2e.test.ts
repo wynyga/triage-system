@@ -31,7 +31,7 @@ describe('POST /api/webhooks/incoming-message', () => {
     expect(stored).toMatchObject({ customerName: 'Budi Santoso', triage: { status: 'pending' } });
   });
 
-  it('returns 200 duplicate for a repeated message_id and queues nothing new', async () => {
+  it('returns 200 duplicate for a repeated message_id and stores nothing new', async () => {
     ctx = await createTestApp();
     const server = ctx.app.getHttpServer();
     const first = await request(server).post(WEBHOOK).send(validPayload).expect(202);
@@ -39,8 +39,10 @@ describe('POST /api/webhooks/incoming-message', () => {
     const second = await request(server).post(WEBHOOK).send(validPayload).expect(200);
 
     expect(second.body).toEqual({ ...first.body, status: 'duplicate' });
-    expect(ctx.triageQueue.enqueued).toHaveLength(1);
     expect(ctx.repository.all()).toHaveLength(1);
+    // Triage is still pending here (no worker in tests), so the repeat queues it again;
+    // BullMQ ignores it while the first job is still waiting (same job id).
+    expect(ctx.triageQueue.enqueued).toEqual([first.body.id, first.body.id]);
   });
 
   it('rejects an invalid payload with 400 and field details', async () => {

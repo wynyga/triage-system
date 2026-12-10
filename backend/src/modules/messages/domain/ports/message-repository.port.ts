@@ -7,6 +7,7 @@ import type {
   Urgency,
 } from '@triage/contracts';
 import type { Message, NewMessage } from '../message.js';
+import type { SyncJob } from './job-queues.port.js';
 
 export const MESSAGE_REPOSITORY = Symbol('MessageRepository');
 
@@ -52,6 +53,12 @@ export interface MessageRepository {
 
   /** Ids of messages whose triage is still pending (used to recover lost jobs). */
   findIdsWithPendingTriage(limit: number): Promise<string[]>;
+
+  /**
+   * Syncs still `pending` whose message has a completed High/Critical triage, oldest first
+   * (used to recover lost sync jobs).
+   */
+  findPendingSyncsOfEscalatedMessages(limit: number): Promise<SyncJob[]>;
 
   /**
    * Saves the triage result only if the triage is still `pending`.

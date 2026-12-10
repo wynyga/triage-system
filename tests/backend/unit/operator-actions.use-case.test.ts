@@ -92,6 +92,23 @@ describe('RetrySync', () => {
     },
   );
 
+  it('puts the sync back to failed when the retry cannot be queued', async () => {
+    const message = buildMessage({ triage: escalatedTriage() });
+    message.syncs[0] = { ...message.syncs[0]!, status: 'failed', lastError: 'HTTP 500' };
+    repository.add(message);
+    syncQueue.enqueueSync = async () => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:6379');
+    };
+
+    await expect(useCase.execute(message.id, 'notion')).rejects.toThrow('ECONNREFUSED');
+
+    // Still retryable from the dashboard, with the reason visible to the operator.
+    expect(repository.get(message.id)?.syncs[0]).toMatchObject({
+      status: 'failed',
+      lastError: expect.stringContaining('Retry could not be queued'),
+    });
+  });
+
   it('reports an unknown message (404)', async () => {
     await expect(useCase.execute('missing', 'notion')).rejects.toBeInstanceOf(MessageNotFoundError);
   });

@@ -13,6 +13,11 @@ export interface ReceiveIncomingMessageResult {
 /**
  * Stores an incoming webhook message and queues it for triage. Never waits for the LLM.
  * `message_id` is the idempotency key: repeat deliveries return the stored message.
+ *
+ * A repeat delivery of a message whose triage is still pending queues triage again. This
+ * covers a first delivery that stored the message but failed to queue it (e.g. Redis was
+ * down, so the sender got a 500 and retried). Queueing is idempotent per message, so a
+ * job that is already waiting is not added twice.
  */
 export class ReceiveIncomingMessage {
   constructor(
@@ -26,7 +31,7 @@ export class ReceiveIncomingMessage {
   ): Promise<ReceiveIncomingMessageResult> {
     const existing = await this.messages.findByExternalId(payload.message_id);
     if (existing) {
-      return { message: existing, duplicate: true };
+      return this.duplicateOf(existing);
     }
 
     let message: Message;
@@ -45,7 +50,7 @@ export class ReceiveIncomingMessage {
       if (error instanceof DuplicateMessageError) {
         const winner = await this.messages.findByExternalId(payload.message_id);
         if (winner) {
-          return { message: winner, duplicate: true };
+          return this.duplicateOf(winner);
         }
       }
       throw error;
@@ -53,5 +58,12 @@ export class ReceiveIncomingMessage {
 
     await this.triageQueue.enqueueTriage(message.id);
     return { message, duplicate: false };
+  }
+
+  private async duplicateOf(message: Message): Promise<ReceiveIncomingMessageResult> {
+    if (message.triage.status === 'pending') {
+      await this.triageQueue.enqueueTriage(message.id);
+    }
+    return { message, duplicate: true };
   }
 }

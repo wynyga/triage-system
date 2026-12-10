@@ -83,13 +83,22 @@ describe('messages API', () => {
     });
   });
 
+  it('re-queues unfinished work on startup', () => {
+    // The escalated message's WhatsApp sync is pending with no job: recovered at boot.
+    expect(syncQueue.enqueued.map(({ job }) => job)).toEqual([
+      { messageId: escalated.id, target: 'whatsapp' },
+    ]);
+    expect(ctx.triageQueue.enqueued).toEqual([pending.id]);
+  });
+
   it('retries a failed sync with 202 and rejects a second retry with 409', async () => {
+    const before = syncQueue.enqueued.length;
     const response = await request(server())
       .post(`/api/messages/${escalated.id}/syncs/notion/retry`)
       .expect(202);
 
     expect(messageViewSchema.parse(response.body).syncs[0]?.status).toBe('pending');
-    expect(syncQueue.targets()).toEqual(['notion']);
+    expect(syncQueue.targets().slice(before)).toEqual(['notion']);
     await request(server()).post(`/api/messages/${escalated.id}/syncs/notion/retry`).expect(409);
   });
 

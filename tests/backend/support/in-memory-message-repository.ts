@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { SYNC_TARGETS, type Category, type SyncStatus, type SyncTarget } from '@triage/contracts';
+import {
+  SYNC_TARGETS,
+  isEscalationUrgency,
+  type Category,
+  type SyncStatus,
+  type SyncTarget,
+} from '@triage/contracts';
 import { DuplicateMessageError } from '../../../backend/src/modules/messages/domain/errors.js';
 import type {
   IntegrationSync,
   Message,
   NewMessage,
 } from '../../../backend/src/modules/messages/domain/message.js';
+import type { SyncJob } from '../../../backend/src/modules/messages/domain/ports/job-queues.port.js';
 import type {
   CompletedTriage,
   MessageListFilter,
@@ -97,6 +104,22 @@ export class InMemoryMessageRepository implements MessageRepository {
       .filter((row) => row.triage.status === 'pending')
       .slice(0, limit)
       .map((row) => row.id);
+  }
+
+  async findPendingSyncsOfEscalatedMessages(limit: number): Promise<SyncJob[]> {
+    return [...this.rows.values()]
+      .filter(
+        (row) =>
+          row.triage.status === 'completed' &&
+          row.triage.urgency !== null &&
+          isEscalationUrgency(row.triage.urgency),
+      )
+      .flatMap((row) =>
+        row.syncs
+          .filter((sync) => sync.status === 'pending')
+          .map((sync) => ({ messageId: row.id, target: sync.target })),
+      )
+      .slice(0, limit);
   }
 
   async completeTriage(messageId: string, triage: CompletedTriage): Promise<boolean> {

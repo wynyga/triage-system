@@ -45,9 +45,18 @@ urgency, one of ${quoteList(URGENCIES)}:
 
 summary: an actionable summary for the support team in English, at most 2 sentences.`;
 
-/** Wraps the customer text in tags; a closing tag inside the text is neutralised. */
+/**
+ * Any opening or closing tag with our tag name, in any case and spacing
+ * (`</customer_message>`, `</ Customer_Message >`, `<CUSTOMER_MESSAGE>`).
+ */
+const SPOOFED_TAG = new RegExp(`<\\s*/?\\s*${MESSAGE_TAG}\\s*>`, 'gi');
+
+/**
+ * Wraps the customer text in tags. Tags with the same name inside the text are turned into
+ * plain brackets, so the customer cannot close the data block early and append instructions.
+ */
 export function buildTriageUserPrompt(messageText: string): string {
-  const safeText = messageText.replaceAll(`</${MESSAGE_TAG}>`, `</ ${MESSAGE_TAG}>`);
+  const safeText = messageText.replace(SPOOFED_TAG, `[${MESSAGE_TAG}]`);
   return `<${MESSAGE_TAG}>\n${safeText}\n</${MESSAGE_TAG}>`;
 }
 

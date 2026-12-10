@@ -1,5 +1,5 @@
 import type { SyncTarget } from '@triage/contracts';
-import { MessageNotFoundError, StateConflictError } from '../domain/errors.js';
+import { describeError, MessageNotFoundError, StateConflictError } from '../domain/errors.js';
 import { findSync, type Message } from '../domain/message.js';
 import type { SyncJobQueue } from '../domain/ports/job-queues.port.js';
 import type { MessageRepository } from '../domain/ports/message-repository.port.js';
@@ -31,7 +31,17 @@ export class RetrySync {
     if (!reset) {
       throw conflict;
     }
-    await this.syncQueue.enqueueSync({ messageId, target });
+    try {
+      await this.syncQueue.enqueueSync({ messageId, target });
+    } catch (error) {
+      // Without a job, a `pending` sync would never run and could not be retried again
+      // (only `failed` syncs can). Put it back so the operator can try once the queue is up.
+      await this.messages.transitionSync(messageId, target, 'pending', {
+        status: 'failed',
+        lastError: `Retry could not be queued: ${describeError(error)}`,
+      });
+      throw error;
+    }
 
     const updated = await this.messages.findById(messageId);
     if (!updated) {

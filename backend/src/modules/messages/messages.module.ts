@@ -5,7 +5,7 @@ import { GetMessage } from './application/get-message.use-case.js';
 import { ListMessages } from './application/list-messages.use-case.js';
 import { OverrideCategory } from './application/override-category.use-case.js';
 import { ReceiveIncomingMessage } from './application/receive-incoming-message.use-case.js';
-import { RecoverPendingTriage } from './application/recover-pending-triage.use-case.js';
+import { RecoverPendingWork } from './application/recover-pending-work.use-case.js';
 import { RetrySync } from './application/retry-sync.use-case.js';
 import { SyncIntegration } from './application/sync-integration.use-case.js';
 import { TriageMessage } from './application/triage-message.use-case.js';
@@ -23,7 +23,7 @@ import { createLlmProvider } from './infrastructure/llm/llm-provider.factory.js'
 import { LlmTriageClassifier } from './infrastructure/llm/llm-triage-classifier.js';
 import { PrismaMessageRepository } from './infrastructure/persistence/prisma-message.repository.js';
 import { MessagesQueueModule } from './infrastructure/queue/messages-queue.module.js';
-import { PendingTriageRecovery } from './infrastructure/queue/pending-triage-recovery.js';
+import { PendingWorkRecovery } from './infrastructure/queue/pending-work-recovery.js';
 import { SyncProcessor } from './infrastructure/queue/sync.processor.js';
 import { TriageProcessor } from './infrastructure/queue/triage.processor.js';
 import { MessagesController } from './presentation/messages.controller.js';
@@ -106,10 +106,10 @@ const useCases: Provider[] = [
     useFactory: (...deps: ConstructorParameters<typeof GetMessage>) => new GetMessage(...deps),
   },
   {
-    provide: RecoverPendingTriage,
-    inject: [MESSAGE_REPOSITORY, TRIAGE_JOB_QUEUE],
-    useFactory: (...deps: ConstructorParameters<typeof RecoverPendingTriage>) =>
-      new RecoverPendingTriage(...deps),
+    provide: RecoverPendingWork,
+    inject: [MESSAGE_REPOSITORY, TRIAGE_JOB_QUEUE, SYNC_JOB_QUEUE],
+    useFactory: (...deps: ConstructorParameters<typeof RecoverPendingWork>) =>
+      new RecoverPendingWork(...deps),
   },
 ];
 
@@ -122,7 +122,7 @@ const useCases: Provider[] = [
     WebhookSignatureGuard,
     TriageProcessor,
     SyncProcessor,
-    PendingTriageRecovery,
+    PendingWorkRecovery,
   ],
 })
 export class MessagesModule {}

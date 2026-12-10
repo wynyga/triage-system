@@ -46,8 +46,9 @@ Short and honest notes for `AI_USAGE.md` and the integration step.
 - **IDs:** a non-UUID `:id` is a 404 (it cannot exist); an unknown `:target` is a 400.
 - **Raw payload:** the webhook stores the request body as received (before trimming and before
   unknown fields are stripped) in `rawPayload`.
-- **Enqueue failure after the insert** returns 500. The message is stored; a startup hook
-  (`PendingTriageRecovery`) re-queues every message whose triage is still pending.
+- **Enqueue failure after the insert** returns 500. The message is stored; the sender's retry
+  re-queues it (see review follow-up), and a startup hook (`PendingWorkRecovery`) re-queues
+  pending triage and the pending syncs of escalated messages.
 - **Health** uses its own lazily connected ioredis client with the offline queue disabled, so
   `GET /api/health` answers in milliseconds when Redis is down (503 `degraded`).
 - **Env loading:** `main.ts`, `prisma.config.ts` and mock-services load the repo-root `.env`
@@ -147,3 +148,23 @@ No contract or environment variable changes are needed.
 
 - Real OpenAI / OpenRouter / Gemini calls (no API key here); only the mock provider ran live.
 - `nest start --watch` reload loop; `nest start` (build + run) was checked.
+
+## Review follow-up (orchestrator, after the agent finished)
+
+The review found that a database write followed by a failed enqueue (Redis down at that moment)
+could leave work `pending` with no job, with no way out short of a restart or at all. Fixed,
+with tests:
+
+- **Webhook retry after a failed enqueue**: a duplicate delivery whose triage is still
+  `pending` now queues triage again (idempotent by job id). Before, the sender's retry got
+  `200 duplicate` and the message stayed pending until the next restart.
+- **Manual retry that cannot be queued**: the sync goes back from `pending` to `failed` with
+  `lastError = "Retry could not be queued: ..."`, and the request still fails. Before, the sync
+  stayed `pending` forever and the dashboard's Retry answered 409.
+- **Startup recovery covers syncs**: `RecoverPendingTriage` became `RecoverPendingWork`; it also
+  re-queues `pending` syncs of messages with a completed High/Critical triage
+  (`findPendingSyncsOfEscalatedMessages`). The Prisma query was checked against a real
+  Postgres 18 container, not only through the in-memory repository.
+- **Prompt tag spoofing**: tags named `customer_message` inside the customer text are now
+  neutralised in any case and spacing (`</Customer_Message >`, `<CUSTOMER_MESSAGE>`), not only
+  the exact lowercase closing tag.
