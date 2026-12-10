@@ -5,11 +5,14 @@ commit that contains this file. These rules keep the branches mergeable.
 
 ## Ownership
 
-| Area            | Owner branch    | Paths                                                                                                                      |
-| --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Backend         | `feat/backend`  | `backend/`, `mock-services/`, `tests/backend/`                                                                             |
-| Frontend        | `feat/frontend` | `frontend/`, `tests/frontend/`                                                                                             |
-| Shared (frozen) | `main`          | everything else: root config, `packages/contracts/`, `docs/`, `tests/contracts/`, `tests/vitest.config.ts`, `.env.example` |
+| Area            | Owner branch    | Paths                                                                                                                                  |
+| --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend         | `feat/backend`  | `backend/`, `mock-services/`, `tests/backend/`, `docs/agents/BACKEND_LOG.md`                                                           |
+| Frontend        | `feat/frontend` | `frontend/`, `tests/frontend/`, `docs/agents/FRONTEND_LOG.md`                                                                          |
+| Shared (frozen) | `main`          | everything else: root config, `packages/contracts/`, the rest of `docs/`, `tests/contracts/`, `tests/vitest.config.ts`, `.env.example` |
+
+Each agent's full task description: [`docs/agents/BACKEND_BRIEF.md`](agents/BACKEND_BRIEF.md)
+and [`docs/agents/FRONTEND_BRIEF.md`](agents/FRONTEND_BRIEF.md).
 
 - Change only paths you own.
 - The only exception: add devDependencies your tests need to `tests/package.json`.
