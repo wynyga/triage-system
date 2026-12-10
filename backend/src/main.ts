@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
-import { APP_CONFIG, type AppConfig } from './config/app-config.js';
+import { InvalidConfigError, loadAppConfig } from './config/app-config.js';
 
 /** Local development reads the repository-root `.env`; containers get real env vars. */
 function loadRootEnvFile(): void {
@@ -18,8 +18,10 @@ function loadRootEnvFile(): void {
 
 async function bootstrap(): Promise<void> {
   loadRootEnvFile();
+  // Validated here as well as in ConfigModule, so a bad env prints one clear message
+  // instead of a dependency-injection stack trace.
+  const config = loadAppConfig(process.env);
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
-  const config = app.get<AppConfig>(APP_CONFIG);
 
   configureApp(app, config);
   // SIGTERM/SIGINT: stop accepting requests, let workers finish their jobs, close Prisma.
@@ -32,4 +34,12 @@ async function bootstrap(): Promise<void> {
   );
 }
 
-await bootstrap();
+try {
+  await bootstrap();
+} catch (error) {
+  if (!(error instanceof InvalidConfigError)) {
+    throw error;
+  }
+  console.error(error.message);
+  process.exitCode = 1;
+}
