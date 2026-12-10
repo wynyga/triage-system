@@ -1,0 +1,13 @@
+# Used by BuildKit for frontend/Dockerfile (build context = repository root).
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+backend
+mock-services
+tests
+docs
