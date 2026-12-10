@@ -122,7 +122,11 @@ function IncidentRow({ message, onEditCategory }: IncidentRowProps) {
       )}
 
       <td className="px-4 py-3">
-        <SyncStatusList messageId={message.id} syncs={message.syncs} />
+        <SyncStatusList
+          messageId={message.id}
+          customerName={message.customerName}
+          syncs={message.syncs}
+        />
       </td>
 
       <td className="px-4 py-3 text-right">

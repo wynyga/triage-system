@@ -109,7 +109,7 @@ No contract or environment variable change was needed.
   from the process environment, which wins.
 - **Docker**: `docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=... .` from the
   repo root. `frontend/Dockerfile.dockerignore` keeps host `node_modules` out of the context
-  (BuildKit picks it up automatically). nginx listens on port 80 inside the container.
+  (BuildKit picks it up automatically). nginx listens on port 8080 inside the container (unprivileged image); `/healthz` answers 200.
 - **CORS**: with an absolute `VITE_API_BASE_URL` (e.g. `http://localhost:3000/api`) the browser
   calls the backend directly, so `CORS_ORIGIN` must include the origin the dashboard is served
   from (e.g. `http://localhost:8080` when compose maps nginx to 8080, plus `5173` for dev).
@@ -127,3 +127,20 @@ No contract or environment variable change was needed.
 - No browser was opened (as instructed): layout, colours, the native dialog's focus return and
   the `VITE_ENABLE_MSW=true pnpm dev:frontend` flow are checked only through jsdom tests and the
   build, not visually. A quick manual look in a browser is worth doing at integration.
+
+## Review follow-up (orchestrator, after the agent finished)
+
+Fixed during review of this branch, with tests:
+
+- **Dead-end page**: a `page` in the URL beyond `totalPages` (old link, or the list shrank) showed
+  "No messages" with no pagination. It now says the page does not exist and offers a button to
+  the last page.
+- **Stale override dialog**: the dialog kept the message snapshot taken when it opened, so a
+  category changed by another operator (arriving by polling) was not shown as "(current)". It now
+  uses the latest polled version, and keeps the snapshot only when the row left the page.
+  Verified that the new test fails without the fix.
+- **Retry button labels**: were identical on every row; now they name the customer, like
+  "Edit category".
+- **nginx**: switched to `nginxinc/nginx-unprivileged` (non-root, port 8080), added a `/healthz`
+  endpoint and a Docker `HEALTHCHECK`. The MSW worker is removed in the build stage.
+  Not rebuilt yet: Docker Hub timed out (TLS handshake) at the time of the change.

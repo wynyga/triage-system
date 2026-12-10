@@ -69,4 +69,17 @@ describe('Urgency filter', () => {
     expect(await screen.findByText('Page 2 of 2 (12 messages)')).toBeInTheDocument();
     await waitFor(() => expect(dataRows()).toHaveLength(2));
   });
+
+  it('offers a way back when the page in the URL no longer exists', async () => {
+    window.history.replaceState(null, '', '/?page=9');
+    const { user } = renderApp();
+
+    expect(await screen.findByText('Page 9 does not exist')).toBeInTheDocument();
+    expect(screen.queryByText('No messages')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to page 2' }));
+
+    expect(window.location.search).toBe('?page=2');
+    await waitFor(() => expect(dataRows()).toHaveLength(2));
+  });
 });

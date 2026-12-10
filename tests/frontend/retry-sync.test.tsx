@@ -23,9 +23,13 @@ describe('Retry sync button', () => {
     const { user } = renderApp();
     const row = await screen.findByRole('row', { name: /Budi Santoso/ });
 
-    await user.click(within(row).getByRole('button', { name: 'Retry Notion sync' }));
+    await user.click(
+      within(row).getByRole('button', { name: 'Retry Notion sync for message from Budi Santoso' }),
+    );
 
-    const button = within(row).getByRole('button', { name: 'Retry Notion sync' });
+    const button = within(row).getByRole('button', {
+      name: 'Retry Notion sync for message from Budi Santoso',
+    });
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Retrying...');
     expect(requests.map((url) => url.pathname)).toEqual([
@@ -36,7 +40,11 @@ describe('Retry sync button', () => {
 
     // The sync is back to pending: no more failure, no more retry button.
     await waitFor(() =>
-      expect(within(row).queryByRole('button', { name: 'Retry Notion sync' })).toBeNull(),
+      expect(
+        within(row).queryByRole('button', {
+          name: 'Retry Notion sync for message from Budi Santoso',
+        }),
+      ).toBeNull(),
     );
     const [notion] = within(row).getAllByRole('listitem');
     expect(notion).toHaveTextContent('Pending');
@@ -55,11 +63,19 @@ describe('Retry sync button', () => {
     const { user } = renderApp();
     const row = await screen.findByRole('row', { name: /Siti Rahmawati/ });
 
-    await user.click(within(row).getByRole('button', { name: 'Retry WhatsApp sync' }));
+    await user.click(
+      within(row).getByRole('button', {
+        name: 'Retry WhatsApp sync for message from Siti Rahmawati',
+      }),
+    );
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
       'Only a failed sync can be retried.',
     );
-    expect(within(row).getByRole('button', { name: 'Retry WhatsApp sync' })).toBeEnabled();
+    expect(
+      within(row).getByRole('button', {
+        name: 'Retry WhatsApp sync for message from Siti Rahmawati',
+      }),
+    ).toBeEnabled();
   });
 });

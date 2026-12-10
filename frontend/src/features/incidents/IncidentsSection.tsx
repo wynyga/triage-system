@@ -2,6 +2,7 @@ import type { MessageView, Urgency } from '@triage/contracts';
 import { useState } from 'react';
 import { errorMessage } from '../../api/client';
 import { useMessages } from '../../api/queries';
+import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Spinner } from '../../components/ui/Spinner';
@@ -21,6 +22,12 @@ export function IncidentsSection() {
     page: filters.page,
     pageSize: INCIDENT_PAGE_SIZE,
   });
+  // Polling may bring a newer version of the message while the dialog is open
+  // (another operator edited it). Prefer that one; keep the snapshot when the
+  // row has moved off the current page, so the dialog does not vanish mid-edit.
+  const editingLatest = editing
+    ? (messages.data?.data.find((message) => message.id === editing.id) ?? editing)
+    : null;
 
   return (
     <section
@@ -41,7 +48,7 @@ export function IncidentsSection() {
         onPageChange={setPage}
       />
 
-      <OverrideCategoryDialog message={editing} onClose={() => setEditing(null)} />
+      <OverrideCategoryDialog message={editingLatest} onClose={() => setEditing(null)} />
     </section>
   );
 }
@@ -74,6 +81,20 @@ function IncidentsBody({ messages, urgency, onEditCategory, onPageChange }: Inci
           isRetrying={messages.isFetching}
         />
       </div>
+    );
+  }
+
+  const { page, totalPages } = data.meta;
+  if (data.data.length === 0 && totalPages > 0 && page > totalPages) {
+    // The page in the URL no longer exists (old link, or the list shrank).
+    // Say so and offer a way back instead of a misleading "no messages".
+    return (
+      <EmptyState title={`Page ${page} does not exist`}>
+        <p>There {totalPages === 1 ? 'is only 1 page' : `are only ${totalPages} pages`}.</p>
+        <Button size="sm" className="mt-3" onClick={() => onPageChange(totalPages)}>
+          Go to page {totalPages}
+        </Button>
+      </EmptyState>
     );
   }
 

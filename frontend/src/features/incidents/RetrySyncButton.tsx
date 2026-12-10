@@ -6,10 +6,12 @@ import { syncTargetLabels } from './labels';
 
 export interface RetrySyncButtonProps {
   messageId: string;
+  /** Makes the accessible label unique per row, like the "Edit category" button. */
+  customerName: string;
   target: SyncTarget;
 }
 
-export function RetrySyncButton({ messageId, target }: RetrySyncButtonProps) {
+export function RetrySyncButton({ messageId, customerName, target }: RetrySyncButtonProps) {
   const retry = useRetrySync();
   const targetLabel = syncTargetLabels[target];
 
@@ -19,7 +21,7 @@ export function RetrySyncButton({ messageId, target }: RetrySyncButtonProps) {
         size="sm"
         onClick={() => retry.mutate({ id: messageId, target })}
         disabled={retry.isPending}
-        aria-label={`Retry ${targetLabel} sync`}
+        aria-label={`Retry ${targetLabel} sync for message from ${customerName}`}
       >
         {retry.isPending ? 'Retrying...' : 'Retry'}
       </Button>

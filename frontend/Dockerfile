@@ -22,12 +22,15 @@ COPY frontend frontend
 ARG VITE_API_BASE_URL=http://localhost:3000/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} \
     VITE_ENABLE_MSW=false
-RUN pnpm --filter @triage/contracts build && pnpm --filter @triage/frontend build
+RUN pnpm --filter @triage/contracts build && pnpm --filter @triage/frontend build \
+    # The MSW worker is only needed in development.
+    && rm -f frontend/dist/mockServiceWorker.js
 
 # ─── Serve: static files only ─────────────────────────────────────────────
-FROM nginx:alpine
+# The unprivileged image runs nginx as a non-root user and listens on 8080.
+FROM nginxinc/nginx-unprivileged:alpine
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
-# The MSW worker is only needed in development.
-RUN rm -f /usr/share/nginx/html/mockServiceWorker.js
-EXPOSE 80
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget -q --spider http://127.0.0.1:8080/healthz || exit 1

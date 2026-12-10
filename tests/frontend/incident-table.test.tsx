@@ -27,8 +27,10 @@ describe('Incident table', () => {
     expect(notion).toHaveTextContent('HTTP 429 after 4 attempts');
     expect(whatsapp).toHaveTextContent('WhatsApp');
     expect(whatsapp).toHaveTextContent('Synced');
-    expect(cells.getByRole('button', { name: 'Retry Notion sync' })).toBeEnabled();
-    expect(cells.queryByRole('button', { name: 'Retry WhatsApp sync' })).not.toBeInTheDocument();
+    expect(
+      cells.getByRole('button', { name: 'Retry Notion sync for message from Budi Santoso' }),
+    ).toBeEnabled();
+    expect(cells.queryByRole('button', { name: /^Retry WhatsApp sync/ })).not.toBeInTheDocument();
   });
 
   it('lists every message, newest first', async () => {

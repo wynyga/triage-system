@@ -59,6 +59,22 @@ describe('Override category dialog', () => {
     expect(within(row).getByText('Billing')).toBeInTheDocument();
   });
 
+  it('reflects a newer category that arrives by polling while the dialog is open', async () => {
+    const { queryClient, dialog } = await openDialogFor('Siti Rahmawati');
+    const form = within(dialog);
+    const currentLabel = () => form.getByText('(current)').closest('label');
+    expect(currentLabel()).toHaveTextContent('Billing');
+
+    // Another operator changes the category; the next poll brings it in.
+    mockStore().overrideCategory(fixtureIds.billingWhatsappFailed, 'Feature Request');
+    await queryClient.refetchQueries();
+
+    await waitFor(() => expect(currentLabel()).toHaveTextContent('Feature Request'));
+    // The operator's own selection is kept, and it now differs from the current value.
+    expect(form.getByRole('radio', { name: /Billing/ })).toBeChecked();
+    expect(form.getByRole('button', { name: 'Save category' })).toBeEnabled();
+  });
+
   it('closes on Cancel without saving', async () => {
     const { user, row, dialog } = await openDialogFor('Siti Rahmawati');
 

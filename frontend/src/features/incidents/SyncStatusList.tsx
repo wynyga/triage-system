@@ -5,11 +5,13 @@ import { syncTargetLabels } from './labels';
 
 export interface SyncStatusListProps {
   messageId: string;
+  /** Names the message in the retry button's accessible label. */
+  customerName: string;
   syncs: SyncState[];
 }
 
 /** One line per integration: name, status badge, and for failures the error and a retry. */
-export function SyncStatusList({ messageId, syncs }: SyncStatusListProps) {
+export function SyncStatusList({ messageId, customerName, syncs }: SyncStatusListProps) {
   return (
     <ul className="flex flex-col gap-2">
       {syncs.map((sync) => (
@@ -29,7 +31,11 @@ export function SyncStatusList({ messageId, syncs }: SyncStatusListProps) {
                   </p>
                 </details>
               ) : null}
-              <RetrySyncButton messageId={messageId} target={sync.target} />
+              <RetrySyncButton
+                messageId={messageId}
+                customerName={customerName}
+                target={sync.target}
+              />
             </div>
           ) : null}
         </li>
