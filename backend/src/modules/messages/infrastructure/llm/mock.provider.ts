@@ -87,8 +87,9 @@ const KEYWORDS = {
     'darurat',
     'emergency',
   ],
+  // "tolong" (please) is deliberately absent here and in `negative`: Indonesian customers
+  // use it in almost every polite request, so it says nothing about urgency or mood.
   high: [
-    'tolong',
     'segera',
     'urgent',
     'asap',
@@ -112,7 +113,6 @@ const KEYWORDS = {
     'force close',
     'error',
     'gagal',
-    'tolong',
     'disappointed',
     'angry',
     'terrible',

@@ -17,6 +17,15 @@ describe('mock LLM keyword rules', () => {
     ['Saldo saya terpotong dua kali, mohon dicek', 'Billing', 'Neutral', 'Critical'],
     ['Kapan tagihan bulan ini terbit?', 'Billing', 'Neutral', 'Medium'],
     ['Bisa tambahkan fitur dark mode? Terima kasih', 'Feature Request', 'Positive', 'Low'],
+    // "tolong" (please) is politeness, not urgency: found when a polite feature request was
+    // escalated with a ticket and an auto-reply during the Docker smoke test.
+    [
+      'Tolong tambahkan fitur dark mode di aplikasi, mata saya cepat lelah.',
+      'Feature Request',
+      'Neutral',
+      'Low',
+    ],
+    ['Tolong refund, saldo terpotong dua kali', 'Billing', 'Neutral', 'Critical'],
     ['Halo, jam operasional CS sampai jam berapa ya?', 'General Inquiry', 'Neutral', 'Low'],
     ['The app keeps showing an error when I log in', 'Bug/Technical Issue', 'Negative', 'High'],
   ])('classifies "%s"', (text, category, sentiment, urgency) => {
