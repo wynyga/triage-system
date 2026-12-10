@@ -1,0 +1,23 @@
+{
+  "name": "@triage/tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Automated tests for every package, run with Vitest projects",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:contracts": "vitest run --project contracts",
+    "test:backend": "vitest run --project backend",
+    "test:frontend": "vitest run --project frontend",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@triage/contracts": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}
