@@ -1,0 +1,13 @@
+# Used by BuildKit for backend/Dockerfile (paths are relative to the repository root).
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+backend/src/generated
+.env
+.env.*
+!.env.example
+.git
+frontend
+tests
+docs
