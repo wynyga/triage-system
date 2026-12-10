@@ -1,0 +1,121 @@
+// Prisma 7: the connection URL lives in prisma.config.ts and the client talks to
+// PostgreSQL through the `@prisma/adapter-pg` driver adapter (see PrismaService).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Enum values are identifiers; the repository maps them to the contract strings
+/// (for example `BugTechnicalIssue` <-> "Bug/Technical Issue").
+enum Category {
+  BugTechnicalIssue
+  Billing
+  FeatureRequest
+  GeneralInquiry
+}
+
+enum Sentiment {
+  Positive
+  Neutral
+  Negative
+}
+
+enum Urgency {
+  Low
+  Medium
+  High
+  Critical
+}
+
+enum TriageStatus {
+  pending
+  completed
+  failed
+}
+
+enum TriageSource {
+  llm
+  fallback
+  manual
+}
+
+enum SyncTarget {
+  notion
+  whatsapp
+}
+
+enum SyncStatus {
+  pending
+  success
+  failed
+  skipped
+}
+
+model Message {
+  id                String            @id @default(uuid()) @db.Uuid
+  /// `message_id` from the webhook payload: the idempotency key.
+  externalMessageId String            @unique @map("external_message_id") @db.VarChar(100)
+  senderPhone       String            @map("sender_phone") @db.VarChar(20)
+  customerName      String            @map("customer_name") @db.VarChar(150)
+  messageText       String            @map("message_text")
+  /// `timestamp` from the webhook payload.
+  sentAt            DateTime          @map("sent_at") @db.Timestamptz(3)
+  /// The request body exactly as received, before trimming or stripping fields.
+  rawPayload        Json              @map("raw_payload")
+  receivedAt        DateTime          @default(now()) @map("received_at") @db.Timestamptz(3)
+  triage            TriageResult?
+  syncs             IntegrationSync[]
+
+  @@index([receivedAt(sort: Desc)])
+  @@map("messages")
+}
+
+model TriageResult {
+  messageId    String        @id @map("message_id") @db.Uuid
+  message      Message       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  status       TriageStatus  @default(pending)
+  category     Category?
+  sentiment    Sentiment?
+  urgency      Urgency?
+  summary      String?
+  source       TriageSource?
+  model        String?       @db.VarChar(100)
+  /// Raw LLM text, kept for debugging invalid outputs.
+  rawOutput    String?       @map("raw_output")
+  /// Why the fallback was used (LLM error or parse failure).
+  error        String?
+  overriddenAt DateTime?     @map("overridden_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([urgency])
+  @@index([category])
+  @@index([status])
+  @@map("triage_results")
+}
+
+model IntegrationSync {
+  id          String     @id @default(uuid()) @db.Uuid
+  messageId   String     @map("message_id") @db.Uuid
+  message     Message    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  target      SyncTarget
+  status      SyncStatus @default(pending)
+  /// Delivery attempts across all runs, including manual retries.
+  attempts    Int        @default(0)
+  lastError   String?    @map("last_error")
+  /// Id returned by the third party (Notion page id, WhatsApp message id).
+  externalRef String?    @map("external_ref") @db.VarChar(200)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([messageId, target])
+  @@index([status])
+  @@map("integration_syncs")
+}
