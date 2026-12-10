@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Build context: the repository root (the pnpm workspace provides @triage/contracts).
 #   docker build -f backend/Dockerfile .
 

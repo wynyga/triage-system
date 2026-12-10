@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Build context: the repository root (pnpm workspace and lockfile).
 #   docker build -f mock-services/Dockerfile .
 

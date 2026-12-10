@@ -1,0 +1,13 @@
+# Local development override: publishes Postgres and Redis on localhost, so the apps can run
+# on the host with `pnpm dev:*` against them.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+#
+# Change the host ports in .env when 5432 or 6379 is already taken on your machine
+# (then update DATABASE_URL / REDIS_URL to match).
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'
+  redis:
+    ports:
+      - '127.0.0.1:${REDIS_HOST_PORT:-6379}:6379'

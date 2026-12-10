@@ -1,7 +1,7 @@
-# syntax=docker/dockerfile:1
-#
 # Build from the repository root, because @triage/contracts is a workspace package:
-#   docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=http://localhost:3000/api .
+#   docker build -f frontend/Dockerfile .
+# By default the dashboard calls /api on its own origin and nginx proxies it to
+# API_UPSTREAM (http://backend:3000 in docker-compose).
 
 # ─── Build: install, build the contracts, build the static site ───────────
 FROM node:24-alpine AS build
@@ -19,7 +19,7 @@ COPY packages/contracts packages/contracts
 COPY frontend frontend
 
 # Vite inlines VITE_* variables at build time, so the API URL is a build argument.
-ARG VITE_API_BASE_URL=http://localhost:3000/api
+ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} \
     VITE_ENABLE_MSW=false
 RUN pnpm --filter @triage/contracts build && pnpm --filter @triage/frontend build \
@@ -29,7 +29,9 @@ RUN pnpm --filter @triage/contracts build && pnpm --filter @triage/frontend buil
 # ─── Serve: static files only ─────────────────────────────────────────────
 # The unprivileged image runs nginx as a non-root user and listens on 8080.
 FROM nginxinc/nginx-unprivileged:alpine
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
+# Where nginx proxies /api/. Override at run time when the backend has another address.
+ENV API_UPSTREAM=http://backend:3000
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \

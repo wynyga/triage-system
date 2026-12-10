@@ -1,0 +1,108 @@
+# Whole system on one machine:
+#   docker compose up --build
+#
+# Dashboard   http://localhost:8080        (nginx; proxies /api to the backend)
+# Backend API http://localhost:3000/api    (webhook: POST /api/webhooks/incoming-message)
+# Mocks       http://localhost:4000        (Notion & WhatsApp with failure injection)
+#
+# Postgres and Redis stay on the internal network. To run the apps on the host instead
+# (pnpm dev:*), publish them with the dev override:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+#
+# Values come from .env when it exists (see .env.example); every one has a default,
+# so `docker compose up` also works without a .env file.
+
+name: triage-system
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-triage}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triage}
+      POSTGRES_DB: ${POSTGRES_DB:-triage}
+    # Not published to the host (see docker-compose.dev.yml for local development).
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<major>/; mount the parent.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-services:
+    build:
+      context: .
+      dockerfile: mock-services/Dockerfile
+    restart: unless-stopped
+    environment:
+      MOCK_PORT: 4000
+      MOCK_FAILURE_RATE: ${MOCK_FAILURE_RATE:-0.3}
+      INTEGRATION_TIMEOUT_MS: ${INTEGRATION_TIMEOUT_MS:-5000}
+    ports:
+      - '4000:4000'
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    # Runs `prisma migrate deploy` on start, so it waits for a healthy database.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mock-services:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-triage}:${POSTGRES_PASSWORD:-triage}@postgres:5432/${POSTGRES_DB:-triage}?schema=public
+      REDIS_URL: redis://redis:6379
+      # The dashboard is same-origin through nginx; 5173 is the Vite dev server on the host.
+      CORS_ORIGIN: http://localhost:8080,http://localhost:5173
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-15000}
+      NOTION_API_URL: http://mock-services:4000/notion
+      WHATSAPP_API_URL: http://mock-services:4000/whatsapp
+      INTEGRATION_TIMEOUT_MS: ${INTEGRATION_TIMEOUT_MS:-5000}
+      INTEGRATION_MAX_ATTEMPTS: ${INTEGRATION_MAX_ATTEMPTS:-4}
+      INTEGRATION_BACKOFF_BASE_MS: ${INTEGRATION_BACKOFF_BASE_MS:-500}
+    ports:
+      - '3000:3000'
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      API_UPSTREAM: http://backend:3000
+    ports:
+      - '8080:8080'
+
+volumes:
+  postgres-data:
+  redis-data:
